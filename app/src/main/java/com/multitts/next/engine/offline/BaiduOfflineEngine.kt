@@ -32,7 +32,7 @@ import org.json.JSONObject
 internal object BaiduOfflineEngine {
     private const val MIN_SAMPLE_RATE = 8_000
     private const val MAX_SAMPLE_RATE = 48_000
-    private val SPEED_RANGE = 0.5f..2f
+    private val SPEED_RANGE = 0.4f..3f
 
     private val lock = Any()
     private var active: Session? = null

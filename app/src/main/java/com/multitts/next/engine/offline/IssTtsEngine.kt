@@ -314,7 +314,7 @@ internal object IssTtsEngine {
         override fun onTtsMsgProc(msg: Int, wParam: Int, lParam: String?) = Unit
     }
 
-    private val SPEED_RANGE = 0.5f..2f
+    private val SPEED_RANGE = 0.4f..3f
 
     internal object IssTtsNativeLibrary {
         private val loaded = mutableMapOf<Int, String?>()

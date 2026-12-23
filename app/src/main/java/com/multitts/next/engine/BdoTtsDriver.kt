@@ -15,8 +15,8 @@ internal object BdoTtsDriver : TtsEngineDriver {
     override val capabilities = DriverCapabilities(
         requiresNetwork = true,
         supportsPitch = true,
-        tuningSpeedRange = 0.5f..2f,
-        playbackSpeedRange = 0.5f..2f,
+        tuningSpeedRange = 0.5f..3f,
+        playbackSpeedRange = 0.5f..3f,
         tuningPitchRange = 0.5f..2f
     )
 

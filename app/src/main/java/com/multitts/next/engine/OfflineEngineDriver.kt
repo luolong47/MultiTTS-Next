@@ -19,8 +19,8 @@ internal object OfflineEngineDriver : TtsEngineDriver {
     override val capabilities = DriverCapabilities(
         requiresNetwork = false,
         supportsPitch = false,
-        tuningSpeedRange = 0.5f..2f,
-        playbackSpeedRange = 0.5f..2f,
+        tuningSpeedRange = 0.5f..3f,
+        playbackSpeedRange = 0.4f..3f,
         tuningPitchRange = 1f..1f
     )
 

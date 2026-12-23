@@ -51,6 +51,13 @@ internal object BdoTtsClient {
 
     internal fun defaultParam(): VoiceParam = VoiceParam()
 
+    /**
+     * Baidu online speed formula: rate = 0.5 + 0.1 * spd, valid spd range 0..25
+     * (0.5x..3x). Server clamps/rejects larger values, so cap at 25.
+     */
+    internal fun nativeSpeed(speed: Float): Float =
+        ((speed.coerceIn(0.5f, 3f) - 0.5f) * 10f).coerceIn(0f, 25f)
+
     internal fun synthesize(
         speaker: Speaker,
         text: String,
@@ -67,7 +74,7 @@ internal object BdoTtsClient {
             cuid = cuid,
             voice = voice,
             text = text,
-            speed = (speaker.speed.coerceIn(0.5f, 2f) * 5f),
+            speed = nativeSpeed(speaker.speed),
             pitch = (speaker.pitch.coerceIn(0.5f, 2f) * 5f),
             volume = (speaker.volume.coerceIn(0.1f, 2f) * 5f).coerceIn(0f, 15f)
         )

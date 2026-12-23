@@ -145,4 +145,15 @@ class BaiduEngineSupportTest {
         assertEquals(7, parsed.seq)
         assertTrue(payload.contentEquals(parsed.body))
     }
+
+    @Test
+    fun baiduEnginesExposeThreeTimesSpeed() {
+        assertEquals(3f, BdoTtsDriver.capabilities.tuningSpeedRange.endInclusive, 0f)
+        assertEquals(3f, BdoTtsDriver.capabilities.playbackSpeedRange.endInclusive, 0f)
+        assertEquals(3f, OfflineEngineDriver.capabilities.tuningSpeedRange.endInclusive, 0f)
+        assertEquals(3f, OfflineEngineDriver.capabilities.playbackSpeedRange.endInclusive, 0f)
+        assertEquals(5f, BdoTtsClient.nativeSpeed(1f), 0.001f)
+        assertEquals(15f, BdoTtsClient.nativeSpeed(2f), 0.001f)
+        assertEquals(25f, BdoTtsClient.nativeSpeed(3f), 0.001f)
+    }
 }
