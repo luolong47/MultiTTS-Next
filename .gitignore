@@ -1,14 +1,9 @@
-# Local Android / Gradle toolchain & legacy reverse-engineering workspace artifacts
+# Local Android / Gradle toolchain directories
+/.tools/
 /.android-home/
 /.android-sdk/
 /.gradle-dist/
 /.gradle-home/
-/reference/
-/mumu_shot.png
-/scratch/
-
-# Original iFlytek sample contains app-bound cloud credentials.
-/packs/isstts/isstts_xTTSRes_isstts.cfg
 
 # Gradle / Kotlin / Android build outputs
 .gradle/
@@ -34,5 +29,3 @@ signing.properties
 *.iml
 .DS_Store
 Thumbs.db
-
-AGENT.md

@@ -63,7 +63,15 @@ internal object IssTtsEngine {
         )
         val raw = synchronized(lock) {
             val session = sessionFor(resourceDir, cacheDir, param.variant)
-            session.speak(param, request.text, request.cancelToken)
+            try {
+                session.speak(param, request.text, request.cancelToken)
+            } catch (error: Throwable) {
+                // A failed or interrupted native utterance can leave the session in an
+                // unknown state; drop it so the next attempt initialises a fresh one.
+                runCatching { session.destroy() }
+                if (active === session) active = null
+                throw error
+            }
         }
         val token = DriverCancelToken()
         val close = request.cancelToken.onCancel { token.cancel() }
@@ -287,9 +295,12 @@ internal object IssTtsEngine {
             return if (err == ERR_BUSY) "离线引擎正忙，请稍后重试" else null
         }
 
-        private fun stop() = when (variant) {
-            IssTtsSpec.VARIANT_40 -> { libisstts.stop(handle); Unit }
-            else -> libxsstts.stop(handle)
+        private fun stop() {
+            if (handle.native_point == 0L) return
+            when (variant) {
+                IssTtsSpec.VARIANT_40 -> libisstts.stop(handle)
+                else -> libxsstts.stop(handle)
+            }
         }
 
         private fun read30(buffer: ByteArray, outLength: IntArray) =

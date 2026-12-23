@@ -1,6 +1,0 @@
-!!org.nobody.multitts.tts.engine.EngineConfig
-engines:
-- code: isstts
-  name: IssTTS
-  note: ''
-  type: inner

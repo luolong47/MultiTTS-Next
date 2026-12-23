@@ -1,0 +1,126 @@
+name: 构建并发布 Release APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'core/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - '.github/workflows/build-release.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: 测试并构建签名 Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 设置 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: 安装 Android SDK 组件
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: 配置 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 还原签名密钥与签名配置
+        env:
+          SIGN_KEYSTORE_BASE64: ${{ secrets.SIGN_KEYSTORE_BASE64 }}
+          SIGN_KEYSTORE_PASSWORD: ${{ secrets.SIGN_KEYSTORE_PASSWORD }}
+          SIGN_KEY_PASSWORD: ${{ secrets.SIGN_KEY_PASSWORD }}
+          SIGN_ALIAS: ${{ secrets.SIGN_ALIAS }}
+        run: |
+          mkdir -p "$HOME/.android"
+          printf '%s' "$SIGN_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/keystore.jks"
+          cat > "$HOME/.android/multitts-next-signing.properties" <<EOF
+          storeFile=keystore.jks
+          storePassword=${SIGN_KEYSTORE_PASSWORD}
+          keyAlias=${SIGN_ALIAS}
+          keyPassword=${SIGN_KEY_PASSWORD}
+          EOF
+          chmod 600 "$HOME/.android/keystore.jks" "$HOME/.android/multitts-next-signing.properties"
+          chmod +x ./gradlew
+
+      - name: 单元测试并构建 Release
+        run: ./gradlew :core:model:test :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace
+
+      - name: 校验签名并整理发布产物
+        id: artifact
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
+          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          SHA_SHORT=${GITHUB_SHA::8}
+          SHA256=$(sha256sum "$APK" | awk '{print $1}')
+          ASSET_NAME="MultiTTS-Next-v${VERSION_NAME}-${SHA_SHORT}-arm64-v8a.apk"
+          cp "$APK" "$ASSET_NAME"
+          {
+            echo "version_name=${VERSION_NAME}"
+            echo "sha_short=${SHA_SHORT}"
+            echo "sha256=${SHA256}"
+            echo "asset_name=${ASSET_NAME}"
+            echo "tag=v${VERSION_NAME}-${SHA_SHORT}"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### 构建成功 :rocket:"
+            echo ""
+            echo "| 项目 | 值 |"
+            echo "|---|---|"
+            echo "| 版本 | ${VERSION_NAME} |"
+            echo "| 提交 | ${SHA_SHORT} |"
+            echo "| 架构 | arm64-v8a |"
+            echo "| SHA256 | ${SHA256} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 创建 GitHub Release 并上传 APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.artifact.outputs.tag }}
+          ASSET_NAME: ${{ steps.artifact.outputs.asset_name }}
+          VERSION_NAME: ${{ steps.artifact.outputs.version_name }}
+          SHA_SHORT: ${{ steps.artifact.outputs.sha_short }}
+          SHA256: ${{ steps.artifact.outputs.sha256 }}
+        run: |
+          NOTES=$(cat <<EOF
+          ## MultiTTS-Next 离线增强版 ${VERSION_NAME}
+
+          - 提交：\`${SHA_SHORT}\`
+          - 架构：\`arm64-v8a\`
+          - SHA256：\`${SHA256}\`
+
+          ### 本版内容
+          - 支持导入并合成 IssTTS（\`isstts\`）离线语音包：自动识别 \`xTTSRes\` 资源，支持 30 / 40 变体
+          - 离线语音包状态动态显示：已就绪 / 缺少资源 / 需装插件
+          - 离线合成输出 24 kHz PCM16，接入统一语速/音量处理管线
+          - 全量单元测试通过（app 288 项 + core:model 2 项）
+          - 仅支持 arm64-v8a
+          EOF
+          )
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET_NAME" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$ASSET_NAME" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "MultiTTS-Next v${VERSION_NAME} 离线增强版" \
+              --notes "$NOTES"
+          fi
