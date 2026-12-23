@@ -961,4 +961,36 @@ class VoiceImportStorageTest {
             }
         }
     }
+
+    @Test
+    fun deleteSpeakersRemovesOnlySelectedVoicesAndCleansBindings() = runBlocking {
+        val zip = httpPack("keeper", "https://example.org/keep", "keep", extraVoice = "drop")
+        store.importZip(Uri.fromFile(zip))
+        assertTrue(awaitImport() is VoiceStore.ImportState.Idle)
+        val before = store.snapshot()
+        val keep = before.speakers.single { it.code == "keeper" }
+        val drop = before.speakers.single { it.code == "drop" }
+        assertTrue(store.toggleDefault(Setting.narrator, keep.id))
+        assertTrue(store.toggleDefault(Setting.dialogue, drop.id))
+        store.togglePin(keep.id)
+        store.togglePin(drop.id)
+        val beforeRevision = before.roleRoutingRevision
+
+        assertEquals(1, store.deleteSpeakers(listOf(drop.id, "missing-id")))
+        val after = store.snapshot()
+        assertEquals(listOf(keep.id), after.speakers.map { it.id })
+        assertEquals(keep.id, after.narratorSpeakerId)
+        assertEquals("", after.dialogueSpeakerId)
+        assertEquals(listOf(keep.id), after.pinnedSpeakerIds)
+        assertEquals(1, after.packs.single().speakerCount)
+        assertEquals(beforeRevision + 1, after.roleRoutingRevision)
+        assertEquals(0, store.deleteSpeakers(listOf(drop.id)))
+
+        val db = Room.databaseBuilder(app, VoiceDatabase::class.java, "multitts.db").build()
+        try {
+            assertEquals(listOf(keep.id), db.voiceDao().speakers().map { it.id })
+        } finally {
+            db.close()
+        }
+    }
 }

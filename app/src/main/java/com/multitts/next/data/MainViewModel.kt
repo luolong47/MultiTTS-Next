@@ -420,6 +420,20 @@ class MainViewModel(application: Application, private val savedState: SavedState
         appendLog("INFO", "Pin", message)
     }
 
+    fun deleteSpeakers(ids: List<String>) = mutate("删除声线") {
+        val targets = ids.toSet()
+        if (targets.isEmpty()) return@mutate
+        val active = preview.state.value
+        if (active.playingSpeakerId in targets || active.synthesizingSpeakerId in targets) {
+            preview.stopPreview()
+        }
+        val removed = store.deleteSpeakers(targets)
+        if (removed == 0) return@mutate
+        val message = if (removed == 1) "已删除 1 个声线" else "已删除 $removed 个声线"
+        _uiState.update { it.copy(toastEvent = message) }
+        appendLog("INFO", "VoiceManage", message)
+    }
+
     fun togglePreview(speaker: Speaker, customText: String = DEFAULT_PREVIEW_TEXT) =
         preview.togglePreview(speaker, customText)
 

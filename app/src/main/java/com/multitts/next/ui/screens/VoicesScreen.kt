@@ -38,9 +38,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Deselect
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -88,7 +92,11 @@ import com.multitts.next.data.VoiceFilter
 import com.multitts.next.model.Speaker
 import com.multitts.next.model.VoicePack
 import com.multitts.next.ui.components.CircleIconButton
+import com.multitts.next.ui.components.FintechCheckbox
 import com.multitts.next.ui.components.FintechScrollList
+import com.multitts.next.ui.components.FluidCardActions
+import com.multitts.next.ui.components.FluidCardDialog
+import com.multitts.next.ui.components.FluidCardMessage
 import com.multitts.next.ui.components.FintechTopBar
 import com.multitts.next.ui.components.FintechTopBarTitle
 import com.multitts.next.ui.components.SearchField
@@ -160,6 +168,7 @@ fun VoicesScreen(
     onSetDialogue: (Speaker) -> Unit,
     onTogglePinned: (Speaker) -> Unit,
     onTogglePreview: (Speaker) -> Unit,
+    onDeleteSpeakers: (List<String>) -> Unit,
     onOpenTuning: (speaker: Speaker) -> Unit,
     onOpenImport: () -> Unit,
     onClearSelected: () -> Unit,
@@ -197,6 +206,24 @@ fun VoicesScreen(
     val narratorSubtitle = narrator?.let { voiceSubtitle(it, narratorUnavailable) }
     val dialogueSubtitle = dialogue?.let { voiceSubtitle(it, dialogueUnavailable) }
     val pinnedSet = remember(pinnedSpeakerIds) { pinnedSpeakerIds.toHashSet() }
+
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    var pendingDelete by remember { mutableStateOf<List<Speaker>?>(null) }
+    var pendingDeleteTitle by remember { mutableStateOf("删除声线？") }
+    fun exitSelection() {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
+    LaunchedEffect(allSpeakers) {
+        if (selectedIds.isNotEmpty()) {
+            val alive = allSpeakers.mapTo(hashSetOf()) { it.id }
+            val kept = selectedIds.filterTo(linkedSetOf()) { it in alive }
+            if (kept != selectedIds) selectedIds = kept
+        }
+        if (allSpeakers.isEmpty() && selectionMode) exitSelection()
+    }
+    BackHandler(enabled = selectionMode) { exitSelection() }
 
     // 仅折叠声线卡区域，下方的分类胶囊条保留吸顶。
     val maxDeckHeightDp = VoiceDeckHeight
@@ -253,59 +280,90 @@ fun VoicesScreen(
             .background(colors.canvasBg)
     ) {
         // 搜索展开时让出标题槽，右侧按钮保留标准尺寸。
-        FintechTopBar {
-            AnimatedVisibility(
-                visible = !searchExpanded,
-                enter = expandHorizontally(FintechMotion.Smooth()) + fadeIn(FintechMotion.FadeOut()),
-                exit = shrinkHorizontally(FintechMotion.Smooth()) + fadeOut(FintechMotion.QuickFade())
-            ) {
-                if (isExpanded) {
-                    FintechTopBarTitle(AnnotatedString("全部声线"))
-                } else {
-                    FintechTopBarTitle(
-                        buildAnnotatedString {
-                            append("MultiTTS ")
-                            withStyle(
-                                SpanStyle(
-                                    color = colors.brandAccent,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            ) {
-                                append("Next")
+        if (selectionMode) {
+            FintechTopBar {
+                FintechTopBarTitle(
+                    AnnotatedString(if (selectedIds.isEmpty()) "选择声线" else "已选 ${selectedIds.size} 项"),
+                    Modifier.weight(1f)
+                )
+                val visibleIds = speakers.mapTo(linkedSetOf()) { it.id }
+                val allVisibleSelected = visibleIds.isNotEmpty() && visibleIds.all { it in selectedIds }
+                CircleIconButton(
+                    icon = if (allVisibleSelected) Icons.Rounded.Deselect else Icons.Rounded.SelectAll,
+                    contentDescription = if (allVisibleSelected) "取消全选当前列表" else "全选当前列表",
+                    tint = if (visibleIds.isEmpty()) colors.textTertiary else colors.textPrimary
+                ) {
+                    selectedIds = if (allVisibleSelected) selectedIds - visibleIds else selectedIds + visibleIds
+                }
+                CircleIconButton(
+                    icon = Icons.Rounded.DeleteOutline,
+                    contentDescription = "删除所选声线",
+                    tint = if (selectedIds.isEmpty()) colors.textTertiary else colors.warnFg
+                ) {
+                    if (selectedIds.isEmpty()) {
+                        onShowMessage("请先勾选要删除的声线")
+                    } else {
+                        pendingDeleteTitle = "批量删除声线？"
+                        pendingDelete = allSpeakers.filter { it.id in selectedIds }
+                    }
+                }
+                CircleIconButton(Icons.Rounded.Close, "退出批量管理") { exitSelection() }
+            }
+        } else {
+            FintechTopBar {
+                AnimatedVisibility(
+                    visible = !searchExpanded,
+                    enter = expandHorizontally(FintechMotion.Smooth()) + fadeIn(FintechMotion.FadeOut()),
+                    exit = shrinkHorizontally(FintechMotion.Smooth()) + fadeOut(FintechMotion.QuickFade())
+                ) {
+                    if (isExpanded) {
+                        FintechTopBarTitle(AnnotatedString("全部声线"))
+                    } else {
+                        FintechTopBarTitle(
+                            buildAnnotatedString {
+                                append("MultiTTS ")
+                                withStyle(
+                                    SpanStyle(
+                                        color = colors.brandAccent,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                ) {
+                                    append("Next")
+                                }
                             }
-                        }
+                        )
+                    }
+                }
+
+                if (!searchExpanded) {
+                    Spacer(Modifier.weight(1f))
+                }
+
+                // 流体变形搜索胶囊
+                if (allSpeakers.isNotEmpty()) {
+                    SearchField(
+                        value = searchQuery,
+                        onValueChange = onSearchChanged,
+                        placeholder = "搜索发音人、描述或风格…",
+                        size = ControlSize.Compact,
+                        modifier = if (searchExpanded) Modifier.weight(1f) else Modifier.requiredSize(ControlSize.Standard.iconButton),
+                        textFieldModifier = Modifier.onPreInterceptKeyBeforeSoftKeyboard { event ->
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || event.key != Key.Back) {
+                                return@onPreInterceptKeyBeforeSoftKeyboard false
+                            }
+                            if (event.type == KeyEventType.KeyUp) onCloseSearch()
+                            true
+                        },
+                        onExpand = onOpenSearch.takeUnless { searchExpanded },
+                        clearDescription = "关闭搜索",
+                        onClear = onCloseSearch
                     )
                 }
-            }
 
-            if (!searchExpanded) {
-                Spacer(Modifier.weight(1f))
-            }
-
-            // 流体变形搜索胶囊
-            if (allSpeakers.isNotEmpty()) {
-                SearchField(
-                    value = searchQuery,
-                    onValueChange = onSearchChanged,
-                    placeholder = "搜索发音人、描述或风格…",
-                    size = ControlSize.Compact,
-                    modifier = if (searchExpanded) Modifier.weight(1f) else Modifier.requiredSize(ControlSize.Standard.iconButton),
-                    textFieldModifier = Modifier.onPreInterceptKeyBeforeSoftKeyboard { event ->
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || event.key != Key.Back) {
-                            return@onPreInterceptKeyBeforeSoftKeyboard false
-                        }
-                        if (event.type == KeyEventType.KeyUp) onCloseSearch()
-                        true
-                    },
-                    onExpand = onOpenSearch.takeUnless { searchExpanded },
-                    clearDescription = "关闭搜索",
-                    onClear = onCloseSearch
-                )
-            }
-
-            CircleIconButton(Icons.Rounded.Add, "导入", onClick = onOpenImport)
-            if (narrator != null || (dialogueSplitEnabled && dialogue != null)) {
-                CircleIconButton(Icons.Rounded.Close, "清空当前选中的声线", colors.warnFg, onClick = onClearSelected)
+                CircleIconButton(Icons.Rounded.Add, "导入", onClick = onOpenImport)
+                if (narrator != null || (dialogueSplitEnabled && dialogue != null)) {
+                    CircleIconButton(Icons.Rounded.Close, "清空当前选中的声线", colors.warnFg, onClick = onClearSelected)
+                }
             }
         }
 
@@ -544,12 +602,33 @@ fun VoicesScreen(
                             style = FintechTypography.SubheadSemiBold,
                             color = colors.textSecondary
                         )
-                        Text(
-                            text = if (isExpanded) "展开声线卡 ↓" else "上滑全屏 ↑",
-                            style = FintechTypography.Caption,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.brandAccent
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(FintechSpacing.Sm)
+                        ) {
+                            if (!selectionMode) {
+                                Text(
+                                    text = "批量管理",
+                                    style = FintechTypography.Caption,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.brandAccent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(FintechRadii.Pill))
+                                        .background(colors.surfaceSubtle, RoundedCornerShape(FintechRadii.Pill))
+                                        .springBounce(shape = RoundedCornerShape(FintechRadii.Pill)) {
+                                            selectionMode = true
+                                            selectedIds = emptySet()
+                                        }
+                                        .padding(horizontal = FintechSpacing.Sm, vertical = FintechSpacing.Xs)
+                                )
+                            }
+                            Text(
+                                text = if (isExpanded) "展开声线卡 ↓" else "上滑全屏 ↑",
+                                style = FintechTypography.Caption,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.brandAccent
+                            )
+                        }
                     }
                 }
 
@@ -613,12 +692,25 @@ fun VoicesScreen(
                                 isPinned = isPinned,
                                 isSynthesizing = speaker.id == synthesizingSpeakerId,
                                 isPlaying = speaker.id == playingSpeakerId,
+                                selectionMode = selectionMode,
+                                selected = speaker.id in selectedIds,
                                 modifier = Modifier.staggeredCascade(index, cascadeKey, cascadeEpochMs, revealRows),
                                 onOpenTuning = { onOpenTuning(speaker) },
                                 onSetNarrator = { onSetNarrator(speaker) },
                                 onSetDialogue = { onSetDialogue(speaker) },
                                 onTogglePinned = { onTogglePinned(speaker) },
-                                onTogglePreview = { onTogglePreview(speaker) }
+                                onTogglePreview = { onTogglePreview(speaker) },
+                                onToggleSelected = {
+                                    selectedIds = if (speaker.id in selectedIds) {
+                                        selectedIds - speaker.id
+                                    } else {
+                                        selectedIds + speaker.id
+                                    }
+                                },
+                                onDelete = {
+                                    pendingDeleteTitle = "删除声线？"
+                                    pendingDelete = listOf(speaker)
+                                }
                             )
                             if (index < speakers.lastIndex) {
                                 HorizontalDivider(
@@ -631,6 +723,32 @@ fun VoicesScreen(
                     }
                 }
             }
+        }
+    }
+
+    FluidCardDialog(
+        value = pendingDelete,
+        title = pendingDeleteTitle,
+        icon = Icons.Rounded.DeleteOutline,
+        onDismiss = { pendingDelete = null }
+    ) { targets ->
+        val names = targets.take(3).joinToString("、") { it.name } +
+            if (targets.size > 3) " 等 ${targets.size} 个声线" else ""
+        FluidCardMessage(
+            if (targets.size == 1) {
+                "将删除声线「${targets.first().name}」。语音包文件会保留，之后仍可重新导入；若该声线正被设为旁白或对话，将自动清空。"
+            } else {
+                "将删除 $names。语音包文件会保留；若旁白或对话在这些声线中，将自动清空。"
+            }
+        )
+        FluidCardActions(
+            confirmLabel = if (targets.size == 1) "删除声线" else "删除 ${targets.size} 个",
+            onCancel = { pendingDelete = null }
+        ) {
+            val ids = targets.map { it.id }
+            pendingDelete = null
+            exitSelection()
+            onDeleteSpeakers(ids)
         }
     }
 }

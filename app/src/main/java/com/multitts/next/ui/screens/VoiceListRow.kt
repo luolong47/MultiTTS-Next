@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.RecordVoiceOver
@@ -46,6 +47,7 @@ import com.multitts.next.model.Speaker
 import com.multitts.next.ui.components.ActionMenuItem
 import com.multitts.next.ui.components.CircleSpeakerAvatar
 import com.multitts.next.ui.components.EqualizerBars
+import com.multitts.next.ui.components.FintechCheckbox
 import com.multitts.next.ui.components.MiniSpecTag
 import com.multitts.next.ui.components.RowActionMenu
 import com.multitts.next.ui.components.SoftPill
@@ -74,12 +76,16 @@ internal fun VoiceListRow(
     isPinned: Boolean,
     isSynthesizing: Boolean,
     isPlaying: Boolean,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
     modifier: Modifier = Modifier,
     onOpenTuning: () -> Unit,
     onSetNarrator: () -> Unit,
     onSetDialogue: () -> Unit,
     onTogglePinned: () -> Unit,
-    onTogglePreview: () -> Unit
+    onTogglePreview: () -> Unit,
+    onToggleSelected: () -> Unit = {},
+    onDelete: () -> Unit = {}
 ) {
     val colors = LocalFintechColors.current
     val isDialogueActive = isDialogue && dialogueSplitEnabled
@@ -90,6 +96,10 @@ internal fun VoiceListRow(
     val narratorBg = colors.narratorHighlight.background
     val dialogueBg = colors.dialogueHighlight.background
     val rowBgModifier = when {
+        selectionMode && selected -> Modifier
+            .background(colors.brandTint, rowShape)
+            .border(FintechStroke.Outline, colors.brandSolid, rowShape)
+        selectionMode -> Modifier
         isNarrator && isDialogueActive -> Modifier
             .background(Brush.horizontalGradient(listOf(narratorBg, dialogueBg)), rowShape)
             .border(FintechStroke.Outline, colors.narratorHighlight.border, rowShape)
@@ -111,11 +121,15 @@ internal fun VoiceListRow(
             .springBounce(
                 pressedScale = FintechMotion.RowPressScale,
                 shape = rowShape,
-                onClick = onOpenTuning
+                onClick = if (selectionMode) onToggleSelected else onOpenTuning
             )
             .padding(VoiceListRowPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (selectionMode) {
+            FintechCheckbox(checked = selected, onCheckedChange = { onToggleSelected() })
+            Spacer(Modifier.width(FintechSpacing.Xs))
+        }
         CircleSpeakerAvatar(
             speaker = speaker,
             size = FintechDimensions.Avatar
@@ -189,7 +203,7 @@ internal fun VoiceListRow(
             )
         }
 
-        Row(
+        if (!selectionMode) Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FintechSpacing.Xs)
         ) {
@@ -233,6 +247,15 @@ internal fun VoiceListRow(
                     onClick = {
                         menuVisibleState.targetState = false
                         onTogglePinned()
+                    }
+                )
+                HorizontalDivider(thickness = FintechStroke.Hairline, color = colors.hairline, modifier = Modifier.padding(horizontal = FintechSpacing.Sm))
+                ActionMenuItem(
+                    icon = Icons.Rounded.DeleteOutline,
+                    label = "删除声线",
+                    onClick = {
+                        menuVisibleState.targetState = false
+                        onDelete()
                     }
                 )
             }

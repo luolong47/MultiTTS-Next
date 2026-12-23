@@ -290,6 +290,9 @@ internal interface VoiceDao {
     @Query("DELETE FROM speakers WHERE id = :id")
     suspend fun deleteSpeaker(id: String)
 
+    @Query("DELETE FROM speakers WHERE id IN (:ids)")
+    suspend fun deleteSpeakers(ids: List<String>)
+
     @Query("DELETE FROM pack_engines WHERE packId = :packId AND NOT EXISTS (SELECT 1 FROM speakers WHERE speakers.packId = pack_engines.packId AND speakers.engineCode = pack_engines.engineCode)")
     suspend fun deleteUnusedPackEngines(packId: String)
 

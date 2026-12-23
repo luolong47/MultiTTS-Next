@@ -4,6 +4,7 @@
 
 ## Fork 新增能力
 
+- **声线管理**：声线列表支持单个删除（行内 ⋮ 菜单「删除声线」）与批量删除（抽屉标题栏「批量管理」→ 勾选 / 全选当前筛选列表，可按「男声」「女声」等筛选后一键全选删除）。删除仅移除声线记录，语音包文件保留，可在引擎页卸载或重新导入。
 - **BDoTTS（`bdotts`，百度在线语音合成）**：内置直连协议（`wss://tts.baidu.com/ws/sdktts` + LVTV/WebSocket 帧），导入原版 BDoTTS 语音包后即可在线合成，返回 MP3 由统一管线解码为 PCM16。
 - **BDeTTS（`bdetts`，百度离线语音合成）**：内置 `arm64-v8a` 百度离线原生引擎（`libbd_etts/ettm/ettf` 等），读取语音包内 `bdetts/<id>/` 下的 `text.dat`、`licence.dat` 与 `acoustic/<code>.voc.dat`，支持原版 `param`（如 `90013,com.baidu.BaiduMap,`、`6082724,com.baidu.searchbox.tts.plugin,`）。
 - **导入并合成 IssTTS 离线语音包（`isstts`）**

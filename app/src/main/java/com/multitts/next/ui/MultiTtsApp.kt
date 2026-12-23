@@ -473,6 +473,7 @@ private fun MultiTtsContent(
                         onSetDialogue = viewModel::setDialogue,
                         onTogglePinned = viewModel::togglePinned,
                         onTogglePreview = { sp -> viewModel.togglePreview(sp) },
+                        onDeleteSpeakers = viewModel::deleteSpeakers,
                         onOpenTuning = { sp ->
                             tuningRoute = TuningRoute(sp.id)
                         },

@@ -263,6 +263,22 @@ internal class VoiceStore private constructor(private val context: Context) {
         }
     }
 
+    /**
+     * Removes the selected imported voices. Pack files stay on disk so the pack can still be
+     * uninstalled or re-imported later; speaker rows, pin order and pool membership follow
+     * the existing cascade rules, and narrator/dialogue defaults are cleared when missing.
+     */
+    suspend fun deleteSpeakers(ids: Collection<String>): Int = serialized {
+        val snapshot = loadLocked()
+        val targets = ids.filterTo(linkedSetOf()) { id -> snapshot.speakers.any { it.id == id } }
+        if (targets.isEmpty()) return@serialized 0
+        database.withTransaction {
+            dao.deleteSpeakers(targets.toList())
+        }
+        refreshCatalog(invalidateRouting = true)
+        targets.size
+    }
+
     suspend fun renamePack(packId: String, requestedName: String): String? = serialized {
         val snapshot = loadLocked()
         val pack = snapshot.packs.firstOrNull { it.packId == packId }
