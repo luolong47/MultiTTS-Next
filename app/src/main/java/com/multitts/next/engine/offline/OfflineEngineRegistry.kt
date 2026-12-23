@@ -17,7 +17,7 @@ import java.io.File
  */
 internal object OfflineEngineRegistry {
 
-    private val specs: Map<String, OfflineEngineSpec> = listOf(IssTtsSpec).associateBy { it.code }
+    private val specs: Map<String, OfflineEngineSpec> = listOf(IssTtsSpec, BaiduOfflineSpec).associateBy { it.code }
 
     fun supportedCodes(): Set<String> = specs.keys
 

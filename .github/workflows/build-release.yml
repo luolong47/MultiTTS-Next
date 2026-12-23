@@ -108,10 +108,10 @@ jobs:
           - SHA256：\`${SHA256}\`
 
           ### 本版内容
-          - 支持导入并合成 IssTTS（\`isstts\`）离线语音包：自动识别 \`xTTSRes\` 资源，支持 30 / 40 变体
+          - 支持 BDoTTS（\`bdotts\`）百度在线语音合成，内置直连协议，导入即可用
+          - 支持 BDeTTS（\`bdetts\`）百度离线语音合成，读取语音包内 text.dat / licence.dat / acoustic/*.voc.dat
+          - 支持 IssTTS（\`isstts\`）离线语音包：自动识别 \`xTTSRes\` 资源，支持 30 / 40 变体
           - 离线语音包状态动态显示：已就绪 / 缺少资源 / 需装插件
-          - 离线合成输出 24 kHz PCM16，接入统一语速/音量处理管线
-          - 全量单元测试通过（app 288 项 + core:model 2 项）
           - 仅支持 arm64-v8a
           EOF
           )

@@ -543,7 +543,7 @@ internal fun EnginesScreen(
                                         "「${eng.name}」离线引擎已就绪，可直接试听与朗读"
                                     reason != null -> "「${eng.name}」：$reason"
                                     eng.offlineStatus == OfflinePluginStatus.PLUGIN_MISSING ->
-                                        "「${eng.name}」暂不支持内置离线合成，当前内置支持 IssTTS（isstts）离线语音包"
+                                        "「${eng.name}」暂不支持内置离线合成，当前内置支持 IssTTS（isstts）与 BDeTTS（bdetts）离线语音包"
                                     else -> "「${eng.name}」离线引擎尚不可用"
                                 }
                             )

@@ -82,7 +82,7 @@ object TtsRuntimeHub {
     private val drivers by lazy {
         DriverRegistry(
             CloudAiDriver, HttpTemplateDriver, EdgeV2Driver, MsTranslatorDriver,
-            VolcTranslatorDriver, XfPeiyinDriver, OfflineEngineDriver
+            VolcTranslatorDriver, XfPeiyinDriver, BdoTtsDriver, OfflineEngineDriver
         )
     }
     internal val engineHealth = EngineHealthTracker()

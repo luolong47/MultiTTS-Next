@@ -1,5 +1,6 @@
 package com.multitts.next.engine
 
+import com.multitts.next.engine.offline.BaiduOfflineEngine
 import com.multitts.next.engine.offline.IssTtsEngine
 import com.multitts.next.engine.offline.OfflineEngineRegistry
 import com.multitts.next.model.EngineInfo
@@ -43,6 +44,7 @@ internal object OfflineEngineDriver : TtsEngineDriver {
         request.cancelToken.throwIfCancelled()
         return when (request.engine.code.trim().lowercase()) {
             "isstts" -> IssTtsEngine.synthesize(request)
+            "bdetts" -> BaiduOfflineEngine.synthesize(request)
             else -> throw TtsRuntimeHub.DriverUnavailableException("未安装对应合成驱动或扩展插件")
         }
     }

@@ -31,6 +31,17 @@
     public long native_point;
 }
 
+# Baidu offline TTS JNI bindings: native code resolves classes, native methods
+# and ETtsError/LicenseInfo fields by exact name.
+-keep class com.baidu.tts.jni.** { *; }
+-keepclasseswithmembernames class com.baidu.tts.jni.** {
+    native <methods>;
+}
+-keepclassmembers class com.baidu.tts.jni.ETtsError {
+    private int ret;
+    private java.lang.String message;
+}
+
 # SnakeYAML disables JavaBeans introspection on Android.
 -dontwarn java.beans.BeanInfo
 -dontwarn java.beans.FeatureDescriptor
