@@ -25,8 +25,8 @@ android {
         applicationId = "com.multitts.next"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.0.0-offline.2"
+        versionCode = 10
+        versionName = "1.0.0-offline.3"
     }
 
     signingConfigs {

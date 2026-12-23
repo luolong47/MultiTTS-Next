@@ -32,7 +32,7 @@ internal object BdoTtsClient {
     private const val PATH = "/ws/sdktts"
     private const val DEFAULT_PDT = 1337
     private const val DEFAULT_PER = 4100
-    private const val DEFAULT_KEY = "6082724"
+    private const val DEFAULT_KEY = "com.baidu.tts.voicesearch"
     private const val SDK_VERSION = "6.1.4.1add0da"
     private const val CONNECT_TIMEOUT_MS = 4_000
     private const val READ_TIMEOUT_MS = 12_000
@@ -69,7 +69,7 @@ internal object BdoTtsClient {
             text = text,
             speed = (speaker.speed.coerceIn(0.5f, 2f) * 5f),
             pitch = (speaker.pitch.coerceIn(0.5f, 2f) * 5f),
-            volume = (speaker.volume.coerceIn(0.1f, 2f) * 5f).toInt().coerceIn(0, 15)
+            volume = (speaker.volume.coerceIn(0.1f, 2f) * 5f).coerceIn(0f, 15f)
         )
         var socket: SSLSocket? = null
         var cancelRegistration: AutoCloseable? = null
@@ -174,7 +174,7 @@ internal object BdoTtsClient {
 
     private fun buildRequestJson(
         sn: String, cuid: String, voice: VoiceParam, text: String,
-        speed: Float, pitch: Float, volume: Int
+        speed: Float, pitch: Float, volume: Float
     ): String = JSONObject().apply {
         put("pdt", voice.pdt)
         put("key", DEFAULT_KEY)
@@ -185,13 +185,13 @@ internal object BdoTtsClient {
         put("cuid", cuid)
         put("lip", 0)
         put("spd", speed)
-        put("pit", pitch)
+        put("pit", pitch.toInt().coerceIn(0, 15))
         put("vol", volume)
         put("per", voice.per)
         put("aue", 3) // MP3, decoded by the shared PCM pipeline
         put("ver", SDK_VERSION)
         put("rate", 64)
-        put("lan", "zh")
+        put("lan", "ZH")
         put("xml", 0)
         put("mode", 0)
         put("platform", "Android")
