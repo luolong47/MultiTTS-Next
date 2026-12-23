@@ -20,6 +20,17 @@
 # Compose, Media3, and OkHttp supply consumer rules. The app's JSON and YAML
 # codecs use explicit fields or node trees, and the HTTP server is called directly.
 
+# iFlytek IssTTS JNI bindings: native code looks up classes, method names and
+# NativeHandle fields by name, so keep the whole bridge verbatim.
+-keep class com.iflytek.speech.** { *; }
+-keepclasseswithmembernames class com.iflytek.speech.** {
+    native <methods>;
+}
+-keepclassmembers class com.iflytek.speech.NativeHandle {
+    public int err_ret;
+    public long native_point;
+}
+
 # SnakeYAML disables JavaBeans introspection on Android.
 -dontwarn java.beans.BeanInfo
 -dontwarn java.beans.FeatureDescriptor

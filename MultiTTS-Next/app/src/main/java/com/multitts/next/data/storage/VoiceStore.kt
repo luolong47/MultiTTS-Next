@@ -11,13 +11,14 @@ import com.multitts.next.data.ReplaceImportPreview
 import com.multitts.next.data.ReplaceImportSelection
 import com.multitts.next.model.ReplaceRuleDraft
 import com.multitts.next.engine.PackYamlParser
+import com.multitts.next.engine.offline.OfflineEngineRegistry
+import com.multitts.next.engine.containedFile
 import com.multitts.next.engine.HttpEngineDraft
 import com.multitts.next.engine.CloudEngineDraft
 import com.multitts.next.engine.CloudAiDriver
 import com.multitts.next.engine.CLOUD_PACK_SOURCE
 import com.multitts.next.engine.RuntimeLog
 import com.multitts.next.engine.TtsRuntimeHub
-import com.multitts.next.engine.containedFile
 import com.multitts.next.model.EngineInfo
 import com.multitts.next.model.EngineKind
 import com.multitts.next.model.ReplaceGroup
@@ -551,11 +552,32 @@ internal class VoiceStore private constructor(private val context: Context) {
         val usedDefinitions = speakers.groupBy { it.group }.mapValues { (_, voices) ->
             voices.mapTo(hashSetOf()) { it.packId }
         }
+        val packRoots = rows.associate { it.packId to containedFile(context.filesDir, it.packDir) }
+        val speakersByPackEngine = speakers.groupBy { EngineKey(it.packId, it.group) }
+        fun normalizeOffline(engine: EngineInfo, packId: String): EngineInfo {
+            if (engine.kind != EngineKind.OFFLINE_PLUGIN) return engine
+            val dirs = OfflineEngineRegistry.engineDirs(
+                packRoots[packId], speakersByPackEngine[EngineKey(packId, engine.code)].orEmpty()
+            )
+            return OfflineEngineRegistry.normalize(engine, dirs)
+        }
         val engines = engineRows.values.mapNotNull { engine ->
             val variants = definitions[engine.code].orEmpty()
             val used = usedDefinitions[engine.code].orEmpty()
             val definition = variants.firstOrNull { it.packId in used } ?: variants.firstOrNull()
-            definition?.toModel(engine.enabled, countsByEngine[engine.code] ?: 0)
+            val model = definition?.toModel(engine.enabled, countsByEngine[engine.code] ?: 0)
+            model?.let { base ->
+                if (base.kind != EngineKind.OFFLINE_PLUGIN) base
+                else {
+                    val statuses = variants.map { variant ->
+                        normalizeOffline(
+                            variant.toModel(engine.enabled, countsByPackEngine[EngineKey(variant.packId, variant.engineCode)] ?: 0),
+                            variant.packId
+                        ).offlineStatus
+                    }
+                    base.copy(offlineStatus = OfflineEngineRegistry.aggregate(base.code, base.kind, statuses))
+                }
+            }
         }
         val members = dao.poolMembers().groupBy { it.poolId }
         val order = dao.speakerOrder()
@@ -577,7 +599,11 @@ internal class VoiceStore private constructor(private val context: Context) {
             packs = rows.map { it.toModel(countsByPack[it.packId] ?: 0) },
             packEngines = packDefinitions.associate { definition ->
                 val key = EngineKey(definition.packId, definition.engineCode)
-                key to definition.toModel(engineRows.getValue(definition.engineCode).enabled, countsByPackEngine[key] ?: 0)
+                val model = definition.toModel(
+                    engineRows.getValue(definition.engineCode).enabled,
+                    countsByPackEngine[key] ?: 0
+                )
+                key to normalizeOffline(model, definition.packId)
             }
         )
     }

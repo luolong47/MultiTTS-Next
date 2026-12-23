@@ -80,7 +80,10 @@ object TtsRuntimeHub {
     class DriverUnavailableException(message: String) : IllegalStateException(message)
 
     private val drivers by lazy {
-        DriverRegistry(CloudAiDriver, HttpTemplateDriver, EdgeV2Driver, MsTranslatorDriver, VolcTranslatorDriver, XfPeiyinDriver)
+        DriverRegistry(
+            CloudAiDriver, HttpTemplateDriver, EdgeV2Driver, MsTranslatorDriver,
+            VolcTranslatorDriver, XfPeiyinDriver, OfflineEngineDriver
+        )
     }
     internal val engineHealth = EngineHealthTracker()
 
@@ -148,6 +151,12 @@ object TtsRuntimeHub {
         val ctx = appContext ?: fallbackContext?.applicationContext
             ?: error("TtsRuntimeHub 尚未初始化 Context")
         return ctx.cacheDir
+    }
+
+    fun resolveFilesDir(fallbackContext: Context? = null): File {
+        val ctx = appContext ?: fallbackContext?.applicationContext
+            ?: error("TtsRuntimeHub 尚未初始化 Context")
+        return ctx.filesDir
     }
 
     private data class SnapshotProvider(

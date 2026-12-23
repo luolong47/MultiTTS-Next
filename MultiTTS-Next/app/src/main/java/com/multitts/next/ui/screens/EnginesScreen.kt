@@ -536,11 +536,15 @@ internal fun EnginesScreen(
                             expandedOfflineCode = if (expandedOfflineCode == eng.code) null else eng.code
                         },
                         onActionButtonClick = { eng ->
+                            val reason = TtsRuntimeHub.inspectDriver(eng).unavailableReason
                             onShowMessage(
-                                if (eng.offlineStatus == OfflinePluginStatus.PLUGIN_MISSING) {
-                                    "请安装「${eng.name}」所需的插件（${eng.pluginPackageName}）"
-                                } else {
-                                    "已找到「${eng.name}」所需的插件"
+                                when {
+                                    eng.offlineStatus == OfflinePluginStatus.READY && reason == null ->
+                                        "「${eng.name}」离线引擎已就绪，可直接试听与朗读"
+                                    reason != null -> "「${eng.name}」：$reason"
+                                    eng.offlineStatus == OfflinePluginStatus.PLUGIN_MISSING ->
+                                        "「${eng.name}」暂不支持内置离线合成，当前内置支持 IssTTS（isstts）离线语音包"
+                                    else -> "「${eng.name}」离线引擎尚不可用"
                                 }
                             )
                         }
@@ -626,6 +630,23 @@ private fun EngineGroupSection(
                                 if (cooling != null) {
                                     SoftPill("冷却中 ${cooling.seconds}s", colors.warnBg, colors.warnFg,
                                         modifier = Modifier.align(Alignment.CenterVertically))
+                                } else if (engine.kind == EngineKind.OFFLINE_PLUGIN) {
+                                    val ready = engine.offlineStatus == OfflinePluginStatus.READY &&
+                                        driver.unavailableReason == null
+                                    val (label, bg, fg) = when {
+                                        ready -> Triple("已就绪", colors.readyBg, colors.readyFg)
+                                        engine.offlineStatus == OfflinePluginStatus.RESOURCE_MISSING ->
+                                            Triple("缺少资源", colors.warnBg, colors.warnFg)
+                                        engine.offlineStatus == OfflinePluginStatus.READY ->
+                                            Triple("暂不可用", colors.warnBg, colors.warnFg)
+                                        else -> Triple("需装插件", colors.warnBg, colors.warnFg)
+                                    }
+                                    SoftPill(
+                                        text = label,
+                                        containerColor = bg,
+                                        contentColor = fg,
+                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                    )
                                 } else if (!driver.available) {
                                     SoftPill(
                                         text = "暂不可用",
@@ -633,29 +654,13 @@ private fun EngineGroupSection(
                                         contentColor = colors.warnFg,
                                         modifier = Modifier.align(Alignment.CenterVertically)
                                     )
-                                } else if (driver.unavailableReason == null && engine.kind != EngineKind.OFFLINE_PLUGIN) {
+                                } else if (driver.unavailableReason == null) {
                                     SoftPill(
                                         text = "已就绪",
                                         containerColor = colors.readyBg,
                                         contentColor = colors.readyFg,
                                         modifier = Modifier.align(Alignment.CenterVertically)
                                     )
-                                }
-                                if (driver.available && engine.kind == EngineKind.OFFLINE_PLUGIN) {
-                                    val (label, bg, fg) = when (engine.offlineStatus) {
-                                        OfflinePluginStatus.READY -> Triple("已挂载", colors.readyBg, colors.readyFg)
-                                        OfflinePluginStatus.PLUGIN_MISSING -> Triple("需装插件", colors.warnBg, colors.warnFg)
-                                        OfflinePluginStatus.RESOURCE_MISSING -> Triple("缺语音包", colors.surfaceSubtle, colors.textSecondary)
-                                        OfflinePluginStatus.NOT_APPLICABLE -> Triple("", Color.Transparent, Color.Transparent)
-                                    }
-                                    if (label.isNotEmpty()) {
-                                        SoftPill(
-                                            text = label,
-                                            containerColor = bg,
-                                            contentColor = fg,
-                                            modifier = Modifier.align(Alignment.CenterVertically)
-                                        )
-                                    }
                                 }
                                 if (driver.requiresLogin) {
                                     SoftPill(
@@ -701,8 +706,14 @@ private fun EngineGroupSection(
                                 .padding(FintechSpacing.Md),
                             verticalArrangement = Arrangement.spacedBy(FintechSpacing.Xs)
                         ) {
+                            val detail = when {
+                                engine.pluginPackageName != null -> "插件包名 ${engine.pluginPackageName}"
+                                driver.unavailableReason != null -> driver.unavailableReason
+                                engine.offlineStatus == OfflinePluginStatus.READY -> "内置离线引擎 · 资源已就绪"
+                                else -> "离线引擎状态：${engine.offlineStatus.name}"
+                            }
                             Text(
-                                text = "插件包名 ${engine.pluginPackageName ?: "未知"}",
+                                text = detail,
                                 fontFamily = FontFamily.Monospace,
                                 style = FintechTypography.Caption,
                                 color = colors.textSecondary
@@ -719,7 +730,11 @@ private fun EngineGroupSection(
                                     .padding(horizontal = FintechSpacing.Md, vertical = FintechSpacing.Sm)
                             ) {
                                 Text(
-                                    text = if (engine.offlineStatus == OfflinePluginStatus.PLUGIN_MISSING) "查看安装提示" else "查看安装状态",
+                                    text = when (engine.offlineStatus) {
+                                        OfflinePluginStatus.READY -> "检查离线引擎"
+                                        OfflinePluginStatus.RESOURCE_MISSING -> "查看资源提示"
+                                        else -> "查看安装提示"
+                                    },
                                     color = colors.onBrand,
                                     style = FintechTypography.Caption,
                                     fontWeight = FontWeight.SemiBold

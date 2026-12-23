@@ -33,7 +33,19 @@
 - **微软翻译（`MsTranslatorDriver`）** & **火山翻译（`VolcTranslatorDriver`）**：在线翻译接口语音合成
 - **思必驰（AISpeech）** & **自定义 HTTP 模板引擎（`HttpTemplateDriver`）**：支持包内自定义请求模板、多行 YAML 标量与嵌套登录配置
 
-> 注：原版基于第三方闭源商业 `.so` 的离线语音包暂未接入；如需纯离线方案，建议配合本地自部署 OpenAI 兼容 TTS 服务或使用云端/在线引擎。
+> 注：本 fork 已接入原版 **IssTTS（`isstts`）** 离线语音包，详见下方「离线语音包（fork 新增）」；其余第三方商业离线引擎（`bdetts` / Vocalizer / Acapela / CereProc 等）仍只支持导入与管理，未内置其 SDK。
+
+### 离线语音包（fork 新增）
+
+本 fork（`luolong47/MultiTTS-Next`）在原有在线引擎之外内置了 **IssTTS 离线引擎执行层**：
+
+- 导入原版 `isstts` 离线语音包（`engines.yaml` 中 `code: isstts`、`type: inner`，声线 `type: 0`）后，引擎页状态由「需装插件」变为「已就绪」，可直接试听、选为旁白/对话声线，并用于系统 TTS 与 HTTP 转发。
+- 自动识别 `isstts/xTTSRes`、`isstts/30/xTTSRes`、`isstts/40/xTTSRes`；声线 `param` 为 `62915` 时使用 30 变体，`62915,new` 时使用 40 变体。
+- 离线合成输出 24 kHz 单声道 PCM16，语速（0.5x–2x）与音量走 Next 统一的本地 Sonic / 防削波管线；支持取消与超时保护。
+- 缺少 `xTTSRes` 或没有 `.irf` 模型文件时显示「缺少资源」并给出原因；未内置的离线引擎仍显示「需装插件」，不影响导入与卸载。
+- 仅支持 `arm64-v8a`（原生库随 APK 打包，APK 体积因此增加约 46 MB）。旧版本已导入的 `isstts` 包升级后会被自动重新识别，无需重新导入。
+
+> ⚠️ 原生离线库来自原版 MultiTTS 的逆向提取，仅供个人学习、研究与自用；请勿将本 fork 用于商业分发。详见 [docs/07-离线引擎支持.md](docs/07-离线引擎支持.md)。
 
 ### 2. 云端 AI TTS 引擎中心（自带 API Key）
 引擎页内置 **6 张开箱即用的 AI TTS 预设**，支持多 API Key 轮询与自动容错切换、按包/引擎粒度的健康冷却熔断（HTTP 429/5xx 自动冷却与一键恢复）、音色管理及草稿试听：

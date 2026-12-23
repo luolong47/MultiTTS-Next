@@ -4,6 +4,7 @@ import com.multitts.next.model.EngineInfo
 import com.multitts.next.model.EngineKind
 import com.multitts.next.model.ExtendUiOption
 import com.multitts.next.model.OfflinePluginStatus
+import com.multitts.next.engine.offline.OfflineEngineRegistry
 import com.multitts.next.model.ReplaceRuleDraft
 import com.multitts.next.model.Speaker
 import org.json.JSONArray
@@ -76,7 +77,7 @@ object PackYamlParser {
                 kind = kind,
                 speakerCount = 0,
                 requiresLogin = configRequiresLogin(config),
-                offlineStatus = offlineStatus(kind),
+                offlineStatus = offlineStatus(code, kind),
                 note = fields["note"].scalar().ifEmpty { "来自导入的语音包" },
                 configJson = config.toString()
             )
@@ -115,8 +116,11 @@ object PackYamlParser {
         "namiai", "peiyinya", "msctts", "bdotts", "vivo")
     private val offlineCodes = setOf("bdetts", "isstts")
 
-    private fun offlineStatus(kind: EngineKind) =
-        if (kind == EngineKind.OFFLINE_PLUGIN) OfflinePluginStatus.PLUGIN_MISSING else OfflinePluginStatus.NOT_APPLICABLE
+    private fun offlineStatus(code: String, kind: EngineKind): OfflinePluginStatus = when {
+        kind != EngineKind.OFFLINE_PLUGIN -> OfflinePluginStatus.NOT_APPLICABLE
+        OfflineEngineRegistry.supports(code) -> OfflinePluginStatus.RESOURCE_MISSING
+        else -> OfflinePluginStatus.PLUGIN_MISSING
+    }
 
     fun parseConfigYaml(
         yamlText: String, engines: Map<String, EngineInfo> = emptyMap(), checkCancelled: () -> Unit = {}
@@ -237,7 +241,11 @@ object PackYamlParser {
                 JSONObject(voice.extraJson).optString("type").toIntOrNull() ?: if (voice.isOnline) 1 else 0
             }
             val kind = classifyEngine(code, JSONObject(engine.configJson), types, engine.kind)
-            engines[code] = engine.copy(kind = kind, offlineStatus = offlineStatus(kind))
+            val engineDirs = OfflineEngineRegistry.engineDirs(root, group)
+            engines[code] = engine.copy(
+                kind = kind,
+                offlineStatus = OfflineEngineRegistry.statusFor(code, kind, engineDirs)
+            )
         }
         return ParsedPackResult(engines.values.toList(), speakers, replaces)
     }
