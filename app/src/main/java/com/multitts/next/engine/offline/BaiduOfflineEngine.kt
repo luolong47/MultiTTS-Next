@@ -223,10 +223,12 @@ internal object BaiduOfflineEngine {
             return buffer.toByteArray()
         }
 
+        @Suppress("UNUSED_PARAMETER")
         override fun onNewData(data: ByteArray, length: Int): Int {
             if (cancelled || !alive) return -1
-            val count = if (length in 1..data.size) length else data.size
-            if (count > 0) output.write(data, 0, count)
+            // The vendor JNI fills the array with the exact PCM chunk and passes a
+            // status value as the second argument; never use it as a byte count.
+            if (data.isNotEmpty()) output.write(data, 0, data.size)
             return 0
         }
 
